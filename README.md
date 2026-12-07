@@ -1709,3 +1709,34 @@ h3 { margin: 0; font-size: 22px; }
 npm install
 npm run dev
 http://localhost:5173
+async function getPdfjs() {
+  const pdfjs = await import('pdfjs-dist');
+  const workerUrl = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).toString();
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  return pdfjs;
+}
+export async function pdfToText(file: File) {
+  const pdfjs = await import('pdfjs-dist');
+  const workerUrl = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).toString();
+
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+  const data = await read(file);
+  const pdf = await pdfjs.getDocument({ data }).promise;
+  let fullText = '';
+
+  for (let i = 1; i <= pdf.numPages; i += 1) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const text = content.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ');
+
+    fullText += `\n\n--- Page ${i} ---\n${text}`;
+  }
+
+  downloadBlob(
+    new Blob([fullText.trim()], { type: 'text/plain;charset=utf-8' }),
+    'pdfly-extracted-text.txt'
+  );
+}
